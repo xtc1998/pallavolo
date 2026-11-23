@@ -97,8 +97,8 @@
             </div>
             <div class="group" role="group" aria-label="Periodo">
                 <strong>Periodo</strong>
-                <button type="button" data-filter="period" data-value="all" aria-pressed="true">Tutte</button>
-                <button type="button" data-filter="period" data-value="upcoming" aria-pressed="false">Prossime</button>
+                <button type="button" data-filter="period" data-value="all" aria-pressed="false">Tutte</button>
+                <button type="button" data-filter="period" data-value="upcoming" aria-pressed="true">Prossime</button>
                 <button type="button" data-filter="period" data-value="past" aria-pressed="false">Passate</button>
             </div>
         </div>
@@ -196,7 +196,7 @@
             fixture: place === 'home' ? `${team} – ${opponent}` : `${opponent} – ${team}`
         }));
     }).sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`));
-    const defaults = { league: 'all', place: 'all', period: 'all' };
+    const defaults = { league: 'all', place: 'all', period: 'upcoming' };
     const filters = { ...defaults };
     const buttons = document.querySelectorAll('[data-filter]');
     const tableBody = document.getElementById('matches');
@@ -205,18 +205,20 @@
     const dayFormat = new Intl.DateTimeFormat('it-IT', { weekday: 'long', timeZone: 'UTC' });
     const dateFormat = new Intl.DateTimeFormat('it-IT', { dateStyle: 'short', timeZone: 'UTC' });
     const monthFormat = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    const romeDate = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' });
+    const romeDate = new Intl.DateTimeFormat('it-IT', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
     const localDate = iso => new Date(`${iso}T12:00:00Z`);
     const placeLabel = match => match.place === 'home' ? 'Casa' : 'Trasferta';
     let visibleMatches = [];
 
     function getVisibleMatches() {
         const parts = Object.fromEntries(romeDate.formatToParts(new Date()).map(({ type, value }) => [type, value]));
-        const today = `${parts.year}-${parts.month}-${parts.day}`;
-        return matches.filter(match =>
-            (filters.league === 'all' || match.league === filters.league) &&
-            (filters.place === 'all' || match.place === filters.place) &&
-            (filters.period === 'all' || (filters.period === 'upcoming' ? match.date >= today : match.date < today)));
+        const now = `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+        return matches.filter(match => {
+            const start = `${match.date}T${match.time}:00`;
+            return (filters.league === 'all' || match.league === filters.league) &&
+                (filters.place === 'all' || match.place === filters.place) &&
+                (filters.period === 'all' || (filters.period === 'upcoming' ? start >= now : start < now));
+        });
     }
 
     function addRow(className) {
@@ -337,6 +339,7 @@
     document.getElementById('print').addEventListener('click', () => window.print());
     download.addEventListener('click', downloadCalendar);
     render();
+    setInterval(render, 60_000);
 </script>
 </body>
 </html>

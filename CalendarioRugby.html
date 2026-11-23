@@ -749,6 +749,14 @@
                         </button>
                     </div>
                 </div>
+                <div class="filter-group" role="group" aria-label="Filtra per periodo">
+                    <span class="filter-label">Periodo</span>
+                    <div class="filter-options">
+                        <button class="filter period-filter" data-period="upcoming" aria-pressed="true">Prossime</button>
+                        <button class="filter period-filter" data-period="all" aria-pressed="false">Tutte</button>
+                        <button class="filter period-filter" data-period="past" aria-pressed="false">Giocate</button>
+                    </div>
+                </div>
             </div>
             <div class="actions">
                 <button class="action" id="showAll" type="button">Mostra tutte</button>
@@ -1338,8 +1346,13 @@
     };
     const selected = new Set(Object.keys(teamClasses));
     const selectedLocations = new Set(['Casa', 'Trasferta']);
+    let selectedPeriod = 'upcoming';
     const body = document.getElementById('calendarBody');
     const resultLine = document.getElementById('calendar-title');
+    const romeDateTime = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    });
     const fmtDate = new Intl.DateTimeFormat('it-IT', {
         day: '2-digit',
         month: '2-digit',
@@ -1353,6 +1366,11 @@
         return new Date(iso + 'T12:00:00Z');
     }
 
+    function getRomeNowKey() {
+        const parts = Object.fromEntries(romeDateTime.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+        return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+    }
+
     function esc(value) {
         return String(value).replace(/[&<>'"]/g, c => ({
             '&': '&amp;',
@@ -1364,14 +1382,21 @@
     }
 
     function render() {
+        const now = getRomeNowKey();
+        document.querySelectorAll('.period-filter').forEach(button => {
+            button.setAttribute('aria-pressed', button.dataset.period === selectedPeriod);
+        });
         const visible = matches.filter(m => {
             const location = m.home === m.team ? 'Casa' : 'Trasferta';
-            return selected.has(m.team) && selectedLocations.has(location);
+            const start = `${m.date}T${m.time}:00`;
+            const periodMatches = selectedPeriod === 'all' ||
+                (selectedPeriod === 'upcoming' ? start >= now : start < now);
+            return selected.has(m.team) && selectedLocations.has(location) && periodMatches;
         });
         body.innerHTML = '';
         let monthKey = '';
         if (!visible.length) {
-            body.innerHTML = '<tr><td class="empty" colspan="4">Seleziona almeno una squadra per visualizzare le partite.</td></tr>';
+            body.innerHTML = '<tr><td class="empty" colspan="4">Nessuna partita corrisponde ai filtri selezionati.</td></tr>';
         } else {
             visible.forEach(m => {
                 const date = parseDate(m.date);
@@ -1413,9 +1438,16 @@
             render();
         });
     });
+    document.querySelectorAll('.period-filter').forEach(button => {
+        button.addEventListener('click', () => {
+            selectedPeriod = button.dataset.period;
+            render();
+        });
+    });
     document.getElementById('showAll').addEventListener('click', () => {
         Object.keys(teamClasses).forEach(team => selected.add(team));
         ['Casa', 'Trasferta'].forEach(location => selectedLocations.add(location));
+        selectedPeriod = 'all';
         document.querySelectorAll('.filter').forEach(b => b.setAttribute('aria-pressed', 'true'));
         render();
     });
@@ -1423,6 +1455,7 @@
 
     matches.sort((a, b) => (a.date + a.time + a.team).localeCompare(b.date + b.time + b.team));
     render();
+    setInterval(render, 60_000);
 </script>
 </body>
 </html>
